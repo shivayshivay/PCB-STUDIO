@@ -15,6 +15,13 @@ from datetime import timezone
 
 Base.metadata.create_all(engine)
 app = FastAPI(title="PCB Design Studio API")
+
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "service": "PCB Studio Backend"
+    }
 logger = logging.getLogger(__name__)
 # uvicorn's --log-level does not configure application loggers, so attach a handler here
 _app_log = logging.getLogger(__package__)
