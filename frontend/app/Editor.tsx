@@ -5,6 +5,7 @@ import Panels from "./Panels";
 import { api, download } from "./api";
 import dynamic from "next/dynamic";
 import { PartThumb } from "./Thumbs";
+import TestBench from "./TestBench";
 const Viewer3D = dynamic(() => import("./Viewer3D"), { ssr: false, loading: () => <p>Loading 3D…</p> });
 
 type Pt = [number, number];
@@ -296,6 +297,7 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
         <h2 title="PCB layers"><Layers /> Layers</h2>{LAYERS.map(l => <div key={l} className="mono"><input type="checkbox" aria-label={`Show ${l}`} checked={show(l)} onChange={() => setHidden(h => show(l) ? [...h, l] : h.filter(x => x !== l))} /><button aria-pressed={layer === l} disabled={!l.endsWith("Cu")} onClick={() => setLayer(l)}>{l}</button></div>)}
       </section>
     </div>
+    <TestBench key={project.id} doc={doc} openPins={open} />
     <p className="mono" role="status">X {cursor[0]} Y {cursor[1]} mm, layer {layer}. {doc.components.length} parts, {doc.nets.length} nets, {doc.tracks.length} tracks, {open} open pins ({doc.no_connect.length} intentionally unconnected). {report?.doc === doc ? "" : "ERC/DRC not run on this version."} {exporting ? "Generating export..." : ""} <span className="err">{msg}</span></p>
     {openPins.length > 0 && <details className="checks"><summary>Unconnected pin review ({openPins.length}; {openPins.filter(x => !doc.no_connect.includes(x.key)).length} need a connection or explicit no-connect)</summary>
       <p>This is a Studio connectivity list, not an ERC or DRC result. ERC findings come from KiCad checking the schematic; DRC findings come from KiCad checking the board. Tick no-connect only for pins you intend to leave unused.</p>
