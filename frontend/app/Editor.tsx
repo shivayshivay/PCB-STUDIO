@@ -6,6 +6,7 @@ import { api, download } from "./api";
 import dynamic from "next/dynamic";
 import { PartThumb } from "./Thumbs";
 import TestBench from "./TestBench";
+import { autoroute } from "./autoroute";
 const Viewer3D = dynamic(() => import("./Viewer3D"), { ssr: false, loading: () => <p>Loading 3D…</p> });
 
 type Pt = [number, number];
@@ -29,7 +30,7 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
   const url = `/projects/${project.id}/design`;
   const [parts, setParts] = useState<Part[]>([]), [doc, setDoc] = useState<Design>();
   const [past, setPast] = useState<Design[]>([]), [future, setFuture] = useState<Design[]>([]);
-  const [mode, setMode] = useState<"pcb" | "schematic" | "3d">("pcb"), [tool, setTool] = useState<string>("select");
+  const [mode, setMode] = useState<"pcb" | "schematic" | "3d" | "test">("pcb"), [tool, setTool] = useState<string>("select");
   const [sel, setSel] = useState(""), [layer, setLayer] = useState("F.Cu"), [hidden, setHidden] = useState<string[]>([]);
   const [grid, setGrid] = useState(1.27), [width, setWidth] = useState(0.25), [label, setLabel] = useState("");
   const [view, setView] = useState({ x: -10, y: -10, w: 140 }), [cursor, setCursor] = useState<Pt>([0, 0]);
@@ -120,6 +121,12 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
     try { await download(`/projects/${project.id}/export/${kind}`); }
     catch (e) { setMsg((e as Error).message); }
     finally { setExporting(""); }
+  };
+  const route2 = () => {
+    const list = doc!.components.flatMap(c => pads(c).map(p => ({ ...p, thru: !!(p as { thru?: boolean }).thru, layer: c.side === "back" ? 1 : 0 })));
+    const r = autoroute(doc!.board, list, doc!.nets, doc!.tracks, doc!.vias, id);
+    if (r.tracks.length) commit({ ...doc!, tracks: [...doc!.tracks, ...r.tracks], vias: [...doc!.vias, ...r.vias] });
+    setMsg(r.failed.length ? `Could not route ${r.failed.length} connection(s). Move parts apart and try again.` : r.tracks.length ? "Routed. Press Save, then run ERC/DRC." : "Nothing to route: every net already has tracks.");
   };
   const commit = (next: Design) => { setPast(p => [...p.slice(-99), doc!]); setFuture([]); setDoc(next); };
   const undo = () => { if (!past.length) return; setFuture(f => [doc!, ...f]); setDoc(past[past.length - 1]); setPast(past.slice(0, -1)); };
@@ -251,7 +258,8 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
       <button title="Flip to other side" disabled={!selected} onClick={() => edit(c => ({ side: c.side === "front" ? "back" : "front" }))}><FlipHorizontal2 size={15} /></button>
       <button title="Delete (Del)" disabled={!sel} onClick={remove}><Trash2 size={15} /></button>
       <button onClick={check} disabled={checking || doc !== saved} title={doc !== saved ? "Waiting for save" : "Run KiCad ERC and DRC"}>{checking ? "Checking" : "Run ERC/DRC"}</button>
-      <select aria-label="View" value={mode} onChange={e => { setMode(e.target.value as "pcb"); setTool("select"); setRoute(undefined); setFrom(""); setRuler([]); setView({ x: -20, y: -20, w: 200 }); }}><option value="pcb">PCB</option><option value="schematic">Schematic</option><option value="3d">3D</option></select>
+      <button disabled={!doc.nets.length} onClick={route2}>Auto route</button>
+      <select aria-label="View" value={mode} onChange={e => { setMode(e.target.value as "pcb"); setTool("select"); setRoute(undefined); setFrom(""); setRuler([]); setView({ x: -20, y: -20, w: 200 }); }}><option value="pcb">PCB</option><option value="schematic">Schematic</option><option value="3d">3D</option><option value="test">Test</option></select>
       <select aria-label="Grid" value={grid} onChange={e => setGrid(+e.target.value)}>{[0.25, 0.5, 1.27, 2.54].map(g => <option key={g} value={g}>{g} mm grid</option>)}</select>
       {tool === "track" && <label>Track mm<input type="number" step="0.05" min="0.1" max="10" value={width} onChange={e => setWidth(Math.min(10, Math.max(0.1, +e.target.value)))} /></label>}
       {tool === "text" && <input aria-label="Silkscreen text" placeholder="Text" maxLength={80} value={label} onChange={e => setLabel(e.target.value)} />}
@@ -262,7 +270,7 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
         <input aria-label="Search parts" placeholder="Search parts" value={q} onChange={e => setQ(e.target.value)} />
         {parts.filter(p => p.id.toLowerCase().includes(q.toLowerCase())).map(p => <button key={p.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", p.id)} onDoubleClick={() => add(p, doc.board.width_mm / 2, doc.board.height_mm / 2)} title="Drag to canvas or double-click"><PartThumb part={p} />{p.name}</button>)}
       </section>
-      {mode === "3d" ? <Viewer3D doc={doc} parts={parts as any} sel={sel} onSelect={setSel} hidden={hidden} /> : <svg className="board canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.w * 0.7}`} onMouseDown={down} onMouseUp={up}
+      {mode === "test" ? <TestBench key={project.id} doc={doc} openPins={open} /> : mode === "3d" ? <Viewer3D doc={doc} parts={parts as any} sel={sel} onSelect={setSel} hidden={hidden} /> : <svg className="board canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.w * 0.7}`} onMouseDown={down} onMouseUp={up}
         onMouseMove={e => { const [x, y] = at(e); setCursor([snap(x), snap(y)]); if (e.buttons === 4) { const s = view.w / e.currentTarget.clientWidth; setView(v => ({ ...v, x: v.x - e.movementX * s, y: v.y - e.movementY * s })); } }}
         onWheel={e => { const [x, y] = at(e), f = Math.min(1000, Math.max(10, view.w * (e.deltaY > 0 ? 1.15 : 0.87))) / view.w; setView({ x: x - (x - view.x) * f, y: y - (y - view.y) * f, w: view.w * f }); }}
         onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const p = parts.find(p => p.id === e.dataTransfer.getData("text/plain")); if (p) add(p, ...at(e)); }}>
@@ -297,7 +305,6 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
         <h2 title="PCB layers"><Layers /> Layers</h2>{LAYERS.map(l => <div key={l} className="mono"><input type="checkbox" aria-label={`Show ${l}`} checked={show(l)} onChange={() => setHidden(h => show(l) ? [...h, l] : h.filter(x => x !== l))} /><button aria-pressed={layer === l} disabled={!l.endsWith("Cu")} onClick={() => setLayer(l)}>{l}</button></div>)}
       </section>
     </div>
-    <TestBench key={project.id} doc={doc} openPins={open} />
     <p className="mono" role="status">X {cursor[0]} Y {cursor[1]} mm, layer {layer}. {doc.components.length} parts, {doc.nets.length} nets, {doc.tracks.length} tracks, {open} open pins ({doc.no_connect.length} intentionally unconnected). {report?.doc === doc ? "" : "ERC/DRC not run on this version."} {exporting ? "Generating export..." : ""} <span className="err">{msg}</span></p>
     {openPins.length > 0 && <details className="checks"><summary>Unconnected pin review ({openPins.length}; {openPins.filter(x => !doc.no_connect.includes(x.key)).length} need a connection or explicit no-connect)</summary>
       <p>This is a Studio connectivity list, not an ERC or DRC result. ERC findings come from KiCad checking the schematic; DRC findings come from KiCad checking the board. Tick no-connect only for pins you intend to leave unused.</p>

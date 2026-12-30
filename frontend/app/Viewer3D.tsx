@@ -85,12 +85,12 @@ export default function Viewer3D({ doc, parts, sel, onSelect, hidden }: { doc: D
       <Camera preset={preset} size={Math.max(w, h, doc.components.length === 1 ? 8 : 30)} />
       <group position={[-w / 2, 0, -h / 2]}>
         <mesh position={[0, TOP, 0]} rotation={[Math.PI / 2, 0, 0]}><extrudeGeometry args={[boardShape(w, h, doc.board.radius_mm ?? 0), { depth: TOP * 2, bevelEnabled: false, curveSegments: 48 }]} />
-          <meshPhysicalMaterial color="#0f5a35" roughness={0.75} clearcoat={0.15} transparent={clear} opacity={clear ? 0.35 : 1} depthWrite={!clear} wireframe={wire} /></mesh>
+          <meshPhysicalMaterial color="#08702e" roughness={0.38} clearcoat={0.7} clearcoatRoughness={0.3} transparent={clear} opacity={clear ? 0.35 : 1} depthWrite={!clear} wireframe={wire} /></mesh>
         {doc.tracks.filter(t => !hidden.includes(t.layer)).map(t => t.points.slice(1).map(([x, z], i) => {
           const [ax, az] = t.points[i], y = t.layer === "F.Cu" ? TOP + 0.015 : -TOP - 0.015;
           return <group key={t.uuid + i}>
-            <mesh position={[(x + ax) / 2, y, (z + az) / 2]} rotation={[0, -Math.atan2(z - az, x - ax), 0]}><boxGeometry args={[Math.hypot(x - ax, z - az), 0.03, t.width_mm]} /><meshStandardMaterial color="#3f9a5c" metalness={0.5} roughness={0.4} /></mesh>
-            {[[x, z], [ax, az]].map(([px, pz], j) => <mesh key={j} position={[px, y, pz]}><cylinderGeometry args={[t.width_mm / 2, t.width_mm / 2, 0.03, 12]} /><meshStandardMaterial color="#3f9a5c" metalness={0.5} roughness={0.4} /></mesh>)}
+            <mesh position={[(x + ax) / 2, y, (z + az) / 2]} rotation={[0, -Math.atan2(z - az, x - ax), 0]}><boxGeometry args={[Math.hypot(x - ax, z - az), 0.03, t.width_mm]} /><meshStandardMaterial color="#4fc24a" metalness={0.35} roughness={0.3} /></mesh>
+            {[[x, z], [ax, az]].map(([px, pz], j) => <mesh key={j} position={[px, y, pz]}><cylinderGeometry args={[t.width_mm / 2, t.width_mm / 2, 0.03, 12]} /><meshStandardMaterial color="#4fc24a" metalness={0.35} roughness={0.3} /></mesh>)}
           </group>;
         }))}
         {doc.vias.map(v => [1, -1].map(s => <group key={v.uuid + s}><Disc x={v.x_mm} z={v.y_mm} y={s * (TOP + 0.04)} r={v.size_mm / 2} /><Disc x={v.x_mm} z={v.y_mm} y={s * (TOP + 0.07)} r={v.drill_mm / 2} color="#14100a" /></group>))}

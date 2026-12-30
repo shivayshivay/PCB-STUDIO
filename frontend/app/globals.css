@@ -126,3 +126,5 @@ body{background:radial-gradient(90% 60% at 60% 0%,color-mix(in srgb,var(--cu) 18
 .sheet>.body{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px}.sheet .body svg[role=img]{width:100%;max-height:55vh}
 .sheet .stage{height:45vh}
 @media(max-width:900px){.lib,.sheet>.body{grid-template-columns:1fr}.live-nav{width:110px}}
+
+.viewer .stage{background:radial-gradient(ellipse at 50% 40%,#3a3d42,#0b0c0e 75%)}
