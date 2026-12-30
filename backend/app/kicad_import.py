@@ -2,6 +2,7 @@
 python -m app.kicad_import SYMBOL_DIR FOOTPRINT_DIR Lib:Name[=FpLib:Fp][@Category] ...
 """
 import json, re, sys
+from functools import lru_cache
 from pathlib import Path
 
 OUT = Path(__file__).with_name("components.json")
@@ -35,12 +36,16 @@ def footprint(fp_dir, ref):
                      "drill": next((float(v) for v in (kids(p, "drill") or [[]])[0][1:] if isinstance(v, str) and v != "oval"), 0)})
     return {"ref": ref, "pads": pads, "model": one(mod, "model")}
 
+@lru_cache(maxsize=None)
+def library(path):  # parse each big library file only once
+    return {s[1]: s for s in kids(parse(Path(path).read_text("utf-8")), "symbol")}
+
 def component(sym_dir, fp_dir, spec):
     spec, _, category = spec.partition("@")
     spec, _, fp = spec.partition("=")
     lib, name = spec.split(":")
-    root = parse((Path(sym_dir) / f"{lib}.kicad_sym").read_text("utf-8"))
-    symbols = {s[1]: s for s in kids(root, "symbol")}
+    print("Reading", spec, flush=True)
+    symbols = library(str(Path(sym_dir) / f"{lib}.kicad_sym"))
     sym = symbols[name]
     base = symbols[one(sym, "extends")] if kids(sym, "extends") else sym
     props = {p[1]: p[2] for s in (base, sym) for p in kids(s, "property")}
