@@ -1,4 +1,4 @@
-"""Write KiCad files from the design model and run KiCad's own ERC and DRC."""
+﻿"""Write KiCad files from the design model and run KiCad's own ERC and DRC."""
 import time
 import json, logging, os, shutil, subprocess, tempfile, uuid
 from pathlib import Path
@@ -178,7 +178,7 @@ class CheckFailure(Unavailable):
 logger = logging.getLogger(__name__)
 _configured_cli = ""
 _VERSION_TIMEOUT = 30  # first start on Windows can be slow
-_CHECK_TIMEOUT = 90
+_CHECK_TIMEOUT = 300
 
 
 def _version(executable):

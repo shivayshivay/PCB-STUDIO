@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy>=2
+psycopg[binary]
+bcrypt
+httpx
+pytest
+reportlab
+pypdf
+openai
+python-dotenv

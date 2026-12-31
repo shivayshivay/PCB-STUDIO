@@ -1,8 +1,8 @@
-// KiCad checks can take longer than Next's default 30 s proxy limit.
+﻿// KiCad checks can take longer than Next's default 30 s proxy limit.
 const backendUrl = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
 const config = {
-  experimental: { proxyTimeout: 240_000 },
+  experimental: { proxyTimeout: 900_000 },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },

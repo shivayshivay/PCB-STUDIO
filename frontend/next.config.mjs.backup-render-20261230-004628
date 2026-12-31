@@ -1,0 +1,9 @@
+// KiCad checks can take longer than Next's default 30 s proxy limit, which closed the
+// connection ("socket hang up"). Budget: version 30 s + ERC 90 s + DRC 90 s, plus margin.
+const config = {
+  experimental: { proxyTimeout: 240_000 },
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: "http://127.0.0.1:8000/api/:path*" }];
+  },
+};
+export default config;
