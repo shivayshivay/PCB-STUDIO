@@ -1,0 +1,5 @@
+.lab{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh;padding:0}
+.lab aside{overflow:auto;padding:14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.lab aside>*{flex-shrink:0}.lab label{display:flex;gap:8px;align-items:center}.lab button{margin:0 6px 6px 0}.lab .warn{color:#e0ad52}.lab a{color:#4e9dad}
+.lab p{margin:2px 0}
+@media(max-width:800px){.lab{grid-template-columns:1fr;grid-template-rows:auto 70vh;height:auto}}
