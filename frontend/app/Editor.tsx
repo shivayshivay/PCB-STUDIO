@@ -6,6 +6,7 @@ import { api, download } from "./api";
 import dynamic from "next/dynamic";
 import { PartThumb } from "./Thumbs";
 import TestBench from "./TestBench";
+const Virtual = dynamic(() => import("./Virtual"), { ssr: false });
 import { autoroute } from "./autoroute";
 const Viewer3D = dynamic(() => import("./Viewer3D"), { ssr: false, loading: () => <p>Loading 3D…</p> });
 
@@ -30,7 +31,7 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
   const url = `/projects/${project.id}/design`;
   const [parts, setParts] = useState<Part[]>([]), [doc, setDoc] = useState<Design>();
   const [past, setPast] = useState<Design[]>([]), [future, setFuture] = useState<Design[]>([]);
-  const [mode, setMode] = useState<"pcb" | "schematic" | "3d" | "test">("pcb"), [tool, setTool] = useState<string>("select");
+  const [mode, setMode] = useState<"pcb" | "schematic" | "3d" | "test" | "virtual">("pcb"), [tool, setTool] = useState<string>("select");
   const [sel, setSel] = useState(""), [layer, setLayer] = useState("F.Cu"), [hidden, setHidden] = useState<string[]>([]);
   const [grid, setGrid] = useState(1.27), [width, setWidth] = useState(0.25), [label, setLabel] = useState("");
   const [view, setView] = useState({ x: -10, y: -10, w: 140 }), [cursor, setCursor] = useState<Pt>([0, 0]);
@@ -253,13 +254,13 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
       <span className={state === "Save failed" ? "mono err" : "mono"} role="status" aria-label="Save status">{state}</span>
       <button title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><Undo2 size={15} /></button>
       <button title="Redo (Ctrl+Y)" disabled={!future.length} onClick={redo}><Redo2 size={15} /></button>
-      {mode !== "3d" && TOOLS.filter(t => pcb || ["select", "wire", "measure"].includes(t[0])).map(([t, tip, Icon]) => <button key={t} title={tip} aria-pressed={tool === t} onClick={() => { setTool(t); setRoute(undefined); setFrom(""); }}><Icon size={15} /></button>)}
+      {mode !== "3d" && mode !== "virtual" && TOOLS.filter(t => pcb || ["select", "wire", "measure"].includes(t[0])).map(([t, tip, Icon]) => <button key={t} title={tip} aria-pressed={tool === t} onClick={() => { setTool(t); setRoute(undefined); setFrom(""); }}><Icon size={15} /></button>)}
       <button title="Rotate (R)" disabled={!selected} onClick={() => edit(c => ({ rot_deg: (c.rot_deg + 90) % 360 }))}><RotateCw size={15} /></button>
       <button title="Flip to other side" disabled={!selected} onClick={() => edit(c => ({ side: c.side === "front" ? "back" : "front" }))}><FlipHorizontal2 size={15} /></button>
       <button title="Delete (Del)" disabled={!sel} onClick={remove}><Trash2 size={15} /></button>
       <button onClick={check} disabled={checking || doc !== saved} title={doc !== saved ? "Waiting for save" : "Run KiCad ERC and DRC"}>{checking ? "Checking" : "Run ERC/DRC"}</button>
       <button disabled={!doc.nets.length} onClick={route2}>Auto route</button>
-      <select aria-label="View" value={mode} onChange={e => { setMode(e.target.value as "pcb"); setTool("select"); setRoute(undefined); setFrom(""); setRuler([]); setView({ x: -20, y: -20, w: 200 }); }}><option value="pcb">PCB</option><option value="schematic">Schematic</option><option value="3d">3D</option><option value="test">Test</option></select>
+      <select aria-label="View" value={mode} onChange={e => { setMode(e.target.value as "pcb"); setTool("select"); setRoute(undefined); setFrom(""); setRuler([]); setView({ x: -20, y: -20, w: 200 }); }}><option value="pcb">PCB</option><option value="schematic">Schematic</option><option value="3d">3D</option><option value="test">Test</option><option value="virtual">Virtual</option></select>
       <select aria-label="Grid" value={grid} onChange={e => setGrid(+e.target.value)}>{[0.25, 0.5, 1.27, 2.54].map(g => <option key={g} value={g}>{g} mm grid</option>)}</select>
       {tool === "track" && <label>Track mm<input type="number" step="0.05" min="0.1" max="10" value={width} onChange={e => setWidth(Math.min(10, Math.max(0.1, +e.target.value)))} /></label>}
       {tool === "text" && <input aria-label="Silkscreen text" placeholder="Text" maxLength={80} value={label} onChange={e => setLabel(e.target.value)} />}
@@ -270,7 +271,7 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
         <input aria-label="Search parts" placeholder="Search parts" value={q} onChange={e => setQ(e.target.value)} />
         {parts.filter(p => p.id.toLowerCase().includes(q.toLowerCase())).map(p => <button key={p.id} draggable onDragStart={e => e.dataTransfer.setData("text/plain", p.id)} onDoubleClick={() => add(p, doc.board.width_mm / 2, doc.board.height_mm / 2)} title="Drag to canvas or double-click"><PartThumb part={p} />{p.name}</button>)}
       </section>
-      {mode === "test" ? <TestBench key={project.id} doc={doc} openPins={open} /> : mode === "3d" ? <Viewer3D doc={doc} parts={parts as any} sel={sel} onSelect={setSel} hidden={hidden} /> : <svg className="board canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.w * 0.7}`} onMouseDown={down} onMouseUp={up}
+      {mode === "virtual" ? <Virtual key={project.id} doc={doc} parts={parts as any} /> : mode === "test" ? <TestBench key={project.id} doc={doc} openPins={open} /> : mode === "3d" ? <Viewer3D doc={doc} parts={parts as any} sel={sel} onSelect={setSel} hidden={hidden} /> : <svg className="board canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.w * 0.7}`} onMouseDown={down} onMouseUp={up}
         onMouseMove={e => { const [x, y] = at(e); setCursor([snap(x), snap(y)]); if (e.buttons === 4) { const s = view.w / e.currentTarget.clientWidth; setView(v => ({ ...v, x: v.x - e.movementX * s, y: v.y - e.movementY * s })); } }}
         onWheel={e => { const [x, y] = at(e), f = Math.min(1000, Math.max(10, view.w * (e.deltaY > 0 ? 1.15 : 0.87))) / view.w; setView({ x: x - (x - view.x) * f, y: y - (y - view.y) * f, w: view.w * f }); }}
         onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const p = parts.find(p => p.id === e.dataTransfer.getData("text/plain")); if (p) add(p, ...at(e)); }}>
