@@ -66,7 +66,7 @@ export default function App() {
 
   return <div className="shell">
     <nav>{nav.map(([id, label, Icon]) => <button key={id} aria-current={view === id} onClick={() => { if (document.body.dataset.saveFailed && !confirm("Latest changes are not saved. Leave the editor?")) return; if (id === "library") setOpen(null); setView(id); setError(""); setNote(""); }}><Icon size={16} />{label}</button>)}
-      <button onClick={() => run(async () => { await api("/auth/logout", "POST"); setMe(null); setList([]); setOpen(null); setView("dashboard"); })}><LogOut size={16} />Sign out</button></nav>
+      <button onClick={() => { window.location.href = "/demo"; }}>Demo</button><button onClick={() => run(async () => { await api("/auth/logout", "POST"); setMe(null); setList([]); setOpen(null); setView("dashboard"); })}><LogOut size={16} />Sign out</button></nav>
     <main>
       {peek && <Overview project={peek} onClose={() => setPeek(null)} onOpen={() => { setOpen(peek); setView("library"); setPeek(null); }} />}
       <p className="err" role="alert">{error}</p>
