@@ -5,6 +5,7 @@ import { OrbitControls, Html } from "@react-three/drei";
 import { Group, Shape } from "three";
 import { VRMLLoader } from "three/examples/jsm/loaders/VRMLLoader.js";
 import { simulate, isSwitch } from "./simulate";
+import Bench from "./Bench";
 
 type Comp = { uuid: string; ref: string; component_id: string; x_mm: number; y_mm: number; rot_deg: number; side: string };
 type Model = { url: string; offset: number[]; scale: number[]; rotate: number[] };
@@ -53,6 +54,7 @@ function Flow({ points }: { points: [number, number][] }) {
 
 export default function Virtual({ doc, parts }: { doc: Doc; parts: Part[] }) {
   const [power, setPower] = useState(false), [on, setOn] = useState<string[]>([]);
+  const [bench, setBench] = useState(true), [apart, setApart] = useState(false);
   const [plusPick, setPlus] = useState(""), [minusPick, setMinus] = useState("");
   const names = doc.nets.map(n => n.name);
   // battery pins first, then common net names
@@ -76,11 +78,14 @@ export default function Virtual({ doc, parts }: { doc: Doc; parts: Part[] }) {
   const size = Math.max(w, h, 30);
   return <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
     <div className="bar">
+      <button aria-pressed={bench} onClick={() => setBench(true)}>Real view</button>
+      <button aria-pressed={!bench} onClick={() => setBench(false)}>PCB board</button>
+      {bench && <button aria-pressed={apart} onClick={() => setApart(!apart)}>{apart ? "Assemble" : "Exploded view"}</button>}
       <button aria-pressed={power} disabled={!ready} onClick={() => setPower(!power)}>{power ? "Power ON" : "Power OFF"}</button>
       {doc.components.filter(isSwitch).map(c => <button key={c.uuid} aria-pressed={on.includes(c.uuid)} onClick={() => toggle(c.uuid)}>{c.ref} {on.includes(c.uuid) ? "ON" : "OFF"}</button>)}
       {pick("Power +", plus, setPlus)}{pick("Ground", minus, setMinus)}
     </div>
-    <div style={{ height: "60vh", background: "#0d1015" }}>
+    {bench ? <Bench comps={doc.components} nets={doc.nets} plus={plus} minus={minus} live={live} on={on} toggle={toggle} apart={apart} /> : <div style={{ height: "60vh", background: "#0d1015" }}>
       <Canvas camera={{ position: [size * 0.5, size * 1.1, size * 1.2], fov: 35, far: 5000 }}>
         <ambientLight intensity={run ? 0.8 : 1.3} /><directionalLight position={[40, 80, 30]} intensity={1.5} /><OrbitControls />
         <group position={[-w / 2, 0, -h / 2]}>
@@ -109,7 +114,7 @@ export default function Virtual({ doc, parts }: { doc: Doc; parts: Part[] }) {
           })}
         </group>
       </Canvas>
-    </div>
+    </div>}
     {!ready && <p className="warn">Make a power net and a ground net (name them VCC and GND), or add a battery, then choose both above.</p>}
     {run?.short && <p className="err">SHORT: power touches ground. The board would be damaged.</p>}
     {power && run && <p className="mono">{run.results.length ? run.results.map(r => `${r.ref}: ${r.text}`).join(" · ") : "No light, sound or motor part to watch."}</p>}
