@@ -39,6 +39,15 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
   const [drag, setDrag] = useState<{ id: string; x: number; y: number }>(), [q, setQ] = useState("");
   const [msg, setMsg] = useState(""), [saved, setSaved] = useState<Design>(), [saving, setSaving] = useState(false);
   const [report, setReport] = useState<{ doc: Design } & CheckReport>(), [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState(""), [seconds, setSeconds] = useState(0);
+  const results = useRef<HTMLDivElement>(null), restored = useRef(false), reportKey = `check:${project.id}`;
+  useEffect(() => { if (!checking) return; setSeconds(0); const t = setInterval(() => setSeconds(s => s + 1), 1000); return () => clearInterval(t); }, [checking]);
+  // keep the last result across page reloads, only while the saved design is unchanged
+  useEffect(() => {
+    if (!doc || restored.current) return;
+    restored.current = true;
+    try { const old = JSON.parse(localStorage.getItem(reportKey) ?? "null"); if (old && old.revision === latest.current.rev) setReport({ ...old.report, doc }); } catch { /* ignore a bad cache */ }
+  }, [doc]);
   const [kicadStatus, setKicadStatus] = useState<KiCadStatus>(), [kicadPath, setKicadPath] = useState(""), [settingKiCad, setSettingKiCad] = useState(false);
   const [exporting, setExporting] = useState("");
   const [help, setHelp] = useState<Record<number, string>>({}), [asking, setAsking] = useState(false);
@@ -87,9 +96,16 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
   useEffect(() => { const warn = (e: BeforeUnloadEvent) => { if (latest.current.doc !== latest.current.saved) e.preventDefault(); }; addEventListener("beforeunload", warn); return () => removeEventListener("beforeunload", warn); }, []);
 
   const check = async () => {
-    setChecking(true); setMsg(""); setReport(undefined); setHelp({});
-    try { setReport({ doc: doc!, ...(await api<CheckReport>(`/projects/${project.id}/check`, "POST")) }); }
-    catch (e) { setMsg((e as Error).message); }
+    setChecking(true); setMsg(""); setCheckError(""); setReport(undefined); setHelp({});
+    try {
+      const result = await api<CheckReport>(`/projects/${project.id}/check`, "POST");
+      setReport({ doc: doc!, ...result });
+      try { localStorage.setItem(reportKey, JSON.stringify({ revision: latest.current.rev, report: result })); } catch { /* storage full or blocked */ }
+      setTimeout(() => results.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+    } catch (e) {
+      const text = (e as Error).message;
+      setCheckError(text === "Not Found" ? "the backend is an old version without the check route. Update it and restart." : text);
+    }
     setChecking(false);
   };
   const loadKiCadSettings = async () => {
@@ -232,6 +248,12 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
   };
   const resize = (k: "width_mm" | "height_mm", v: number) => { if (v > 0 && v <= 500) commit({ ...doc, board: { ...doc.board, [k]: v } }); };
 
+  const errorCount = report?.issues.filter(i => i.severity === "error").length ?? 0;
+  const checkLine = checking ? `ERC/DRC running: ${seconds} s.`
+    : checkError ? `ERC/DRC could not run: ${checkError}`
+    : report?.doc === doc ? `ERC/DRC finished: ${errorCount} error(s), ${report!.issues.length - errorCount} warning(s).`
+    : report ? "Design changed. Press Run ERC/DRC again." : "ERC/DRC not run yet. Press Run ERC/DRC.";
+
   return <>
     <div className="bar">
       <b>{project.name}</b>
@@ -306,7 +328,11 @@ export default function Editor({ project, onOpen }: { project: { id: string; nam
         <h2 title="PCB layers"><Layers /> Layers</h2>{LAYERS.map(l => <div key={l} className="mono"><input type="checkbox" aria-label={`Show ${l}`} checked={show(l)} onChange={() => setHidden(h => show(l) ? [...h, l] : h.filter(x => x !== l))} /><button aria-pressed={layer === l} disabled={!l.endsWith("Cu")} onClick={() => setLayer(l)}>{l}</button></div>)}
       </section>
     </div>
-    <p className="mono" role="status">X {cursor[0]} Y {cursor[1]} mm, layer {layer}. {doc.components.length} parts, {doc.nets.length} nets, {doc.tracks.length} tracks, {open} open pins ({doc.no_connect.length} intentionally unconnected). {report?.doc === doc ? "" : "ERC/DRC not run on this version."} {exporting ? "Generating export..." : ""} <span className="err">{msg}</span></p>
+    <div className={checkError ? "check-status err" : "check-status"} role="status" aria-label="ERC/DRC status"><b>{checkLine}</b>
+      {checking && <span> This can take several minutes on some PCs. Keep this page open.</span>}
+      {report?.doc === doc && <button onClick={() => results.current?.scrollIntoView({ behavior: "smooth" })}>Show results</button>}</div>
+    <div ref={results} />
+    <p className="mono" role="status">X {cursor[0]} Y {cursor[1]} mm, layer {layer}. {doc.components.length} parts, {doc.nets.length} nets, {doc.tracks.length} tracks, {open} open pins ({doc.no_connect.length} intentionally unconnected). {checkLine} {exporting ? "Generating export..." : ""} <span className="err">{msg}</span></p>
     {openPins.length > 0 && <details className="checks"><summary>Unconnected pin review ({openPins.length}; {openPins.filter(x => !doc.no_connect.includes(x.key)).length} need a connection or explicit no-connect)</summary>
       <p>This is a Studio connectivity list, not an ERC or DRC result. ERC findings come from KiCad checking the schematic; DRC findings come from KiCad checking the board. Tick no-connect only for pins you intend to leave unused.</p>
       {openPins.map(({ c, p, key }) => <p className="mono" key={key}><button onClick={() => inspect(c)} title={`Show ${c.ref} in the schematic`}>Inspect</button> {c.ref} {part(c).name}, pin {p.number}{p.name ? ` (${p.name})` : ""}, type {(p as { type?: string }).type?.replace(/_/g, " ") ?? "unknown"}{(p as { type?: string }).type === "no_connect" ? " (marked not-connected by the library)" : ""}: {doc.no_connect.includes(key) ? "intentionally unconnected" : "not assigned to a net"}

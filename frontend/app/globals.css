@@ -128,3 +128,5 @@ body{background:radial-gradient(90% 60% at 60% 0%,color-mix(in srgb,var(--cu) 18
 @media(max-width:900px){.lib,.sheet>.body{grid-template-columns:1fr}.live-nav{width:110px}}
 
 .viewer .stage{background:radial-gradient(ellipse at 50% 40%,#3a3d42,#0b0c0e 75%)}
+
+.check-status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--teal)}.check-status.err{border-left-color:var(--err)}
